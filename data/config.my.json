@@ -104,6 +104,29 @@
         "enabled": true,
         "category": "semiconductors",
         "profile": "tech-news"
+      },
+      {
+        "name": "钛媒体",
+        "url": "https://www.tmtpost.com/feed",
+        "enabled": true,
+        "category": "chinese-media",
+        "profile": "tech-news"
+      },
+      {
+        "name": "CNBC Finance",
+        "url": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114",
+        "enabled": true,
+        "category": "finance",
+        "profile": "finance-news",
+        "content_extractor": "trafilatura"
+      },
+      {
+        "name": "WSJ World News",
+        "url": "https://feeds.a.dj.com/rss/RSSWorldNews.xml",
+        "enabled": true,
+        "category": "finance",
+        "profile": "finance-news",
+        "content_extractor": "trafilatura"
       }
     ],
     "reddit": {
