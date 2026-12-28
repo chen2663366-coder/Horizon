@@ -1,0 +1,67 @@
+name: Horizon Delivery Check
+
+on:
+  schedule:
+    # 北京时间 09:00（UTC 01:00）；Horizon 08:00 运行约 09:00 前完成推送
+    - cron: "0 1 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+  metadata: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Asia/Shanghai
+    steps:
+      - name: Verify last Horizon delivery and re-dispatch on failure
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK_URL: ${{ secrets.HORIZON_WEBHOOK_URL }}
+        run: |
+          set -euo pipefail
+          API="https://api.github.com/repos/$GITHUB_REPOSITORY"
+
+          WF_ID=$(curl -sf -H "Authorization: Bearer $GH_TOKEN" \
+            "$API/actions/workflows" \
+            | jq -r '.workflows[] | select(.path==".github/workflows/daily-horizon-wechat.yml") | .id')
+          echo "daily workflow id: $WF_ID"
+
+          RUN_JSON=$(curl -sf -H "Authorization: Bearer $GH_TOKEN" \
+            "$API/actions/runs?workflow_id=$WF_ID&per_page=1")
+          RUN_ID=$(echo "$RUN_JSON" | jq -r '.workflow_runs[0].id')
+          RUN_STATUS=$(echo "$RUN_JSON" | jq -r '.workflow_runs[0].status')
+          RUN_CONCLUSION=$(echo "$RUN_JSON" | jq -r '.workflow_runs[0].conclusion')
+          echo "latest run: $RUN_ID ($RUN_STATUS/$RUN_CONCLUSION)"
+
+          if [ "$RUN_STATUS" != "completed" ]; then
+            echo "::warning::latest run still $RUN_STATUS, nothing to check yet"
+            exit 0
+          fi
+
+          JOB_ID=$(curl -sf -H "Authorization: Bearer $GH_TOKEN" \
+            "$API/actions/runs/$RUN_ID/jobs" | jq -r '.jobs[0].id')
+          LOGS=$(curl -sfL -H "Authorization: Bearer $GH_TOKEN" \
+            "$API/actions/jobs/$JOB_ID/logs")
+
+          if echo "$LOGS" | grep -q "Delivery ZH.*Webhook 1/1"; then
+            echo "delivery OK (ZH 1/1)"
+            exit 0
+          fi
+
+          echo "::warning::ZH webhook delivery missing/failed, re-dispatching"
+          curl -sf -X POST -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"ref":"main"}' \
+            "$API/actions/workflows/$WF_ID/dispatches"
+
+          if [ -n "$WEBHOOK_URL" ]; then
+            curl -sf -X POST "$WEBHOOK_URL" \
+              --data-urlencode "title=⚠️ Horizon 今日推送疑似失败，已自动重触发补推" \
+              --data-urlencode "desp=检测到 Delivery ZH Webhook 0/1，已自动重新触发 daily-horizon-wechat 补推（结果见 GitHub Actions）。"
+          fi
+          echo "re-dispatch done"
