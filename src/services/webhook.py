@@ -1,5 +1,6 @@
 """Webhook notification service for Horizon."""
 
+import asyncio
 import json
 import logging
 import os
@@ -743,7 +744,28 @@ class WebhookNotifier:
         self.console.print(
             f"{self.icons['webhook']} Sending {lang.upper()} webhook notification...", markup=False,
         )
-        return [await self.notify(message) for message in messages]
+        results = []
+        for message in messages:
+            result = await self.notify(message)
+            attempts = 0
+            while (
+                result.status
+                in {
+                    WebhookDeliveryStatus.HTTP_FAILURE,
+                    WebhookDeliveryStatus.NETWORK_FAILURE,
+                    WebhookDeliveryStatus.INTERNAL_FAILURE,
+                }
+                and attempts < 2
+            ):
+                attempts += 1
+                self.console.print(
+                    f"[yellow]Webhook delivery failed (attempt {attempts + 1}), retrying...[/yellow]",
+                    markup=False,
+                )
+                await asyncio.sleep(10)
+                result = await self.notify(message)
+            results.append(result)
+        return results
 
     async def send_failure(
         self,
