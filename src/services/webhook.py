@@ -683,8 +683,8 @@ class WebhookNotifier:
                 f"[red]Webhook client error (status={status})[/red]"
             )
             logger.error(
-                "Webhook client error: URL=%s, status=%d",
-                safe_url, status,
+                "Webhook client error: URL=%s, status=%d, body=%s",
+                safe_url, status, body,
             )
         elif 500 <= status < 600:
             self.console.print(
