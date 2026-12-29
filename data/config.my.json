@@ -161,7 +161,10 @@
           "channel": "zaihuapd",
           "enabled": true,
           "fetch_limit": 20,
-          "profile": ["tech-news", "finance-news"]
+          "profile": [
+            "tech-news",
+            "finance-news"
+          ]
         }
       ]
     }
@@ -188,10 +191,12 @@
     "platform": "generic",
     "layout": "markdown",
     "fallback_layout": "markdown",
-    "languages": ["zh"],
+    "languages": [
+      "zh"
+    ],
     "request_body": {
       "title": "#{message_title}",
-      "desp": "#{summary}"
+      "desp": "#{summary?limit=24000&split=##}"
     },
     "headers": ""
   }
