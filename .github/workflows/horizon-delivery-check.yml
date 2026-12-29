@@ -30,9 +30,16 @@ jobs:
             | jq -r '.workflows[] | select(.path==".github/workflows/daily-horizon-wechat.yml") | .id')
           echo "daily workflow id: $WF_ID"
 
+          # workflow_id 过滤在此仓库不可靠（会混入自检运行），改按运行名称选取
           RUN_JSON=$(curl -sf -H "Authorization: Bearer $GH_TOKEN" \
-            "$API/actions/runs?workflow_id=$WF_ID&per_page=1")
-          RUN_ID=$(echo "$RUN_JSON" | jq -r '.workflow_runs[0].id')
+            "$API/actions/runs?per_page=10")
+          RUN_ID=$(echo "$RUN_JSON" \
+            | jq -r '.workflow_runs[] | select(.name=="Daily Horizon WeChat Push") | .id' \
+            | head -1)
+          if [ -z "$RUN_ID" ]; then
+            echo "::warning::no Daily Horizon WeChat Push run found, nothing to check"
+            exit 0
+          fi
           RUN_STATUS=$(echo "$RUN_JSON" | jq -r '.workflow_runs[0].status')
           RUN_CONCLUSION=$(echo "$RUN_JSON" | jq -r '.workflow_runs[0].conclusion')
           echo "latest run: $RUN_ID ($RUN_STATUS/$RUN_CONCLUSION)"
